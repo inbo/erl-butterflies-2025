@@ -340,8 +340,8 @@ plots <- lapply(
         linewidth = 0.5
       ) +
       effectclass::stat_effect(
-        reference = 0,
-        threshold = 0.02,
+        reference = reference,
+        threshold = threshold,
         size = 4,
         ref_line = "none"
       ) +
@@ -396,8 +396,8 @@ p <- bind_rows(rli_change_effects_raw) %>%
       ymin = .data$ll,
       ymax = .data$ul
     ),
-    reference = 0,
-    threshold = 0.02,
+    reference = reference,
+    threshold = threshold,
     show.legend = TRUE
   ) +
   labs(colour = "") +
