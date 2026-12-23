@@ -134,6 +134,24 @@ list(
     command = c(LC = 0, NT = 1, VU = 2, EN = 3, CR = 4, EX = 5, RE = 5)
   ),
 
+  # Global wide Red List table for all species (used as the permutation pool)
+  tar_target(
+    name = red_list_wide_all,
+    command = red_list_data_filtered %>%
+      dplyr::filter(assessed_2010_2025) %>%
+      pivot_wider(
+        id_cols = Speciesname,
+        names_from = Year,
+        values_from = RLC,
+        names_prefix = "RLC_"
+      ) %>%
+      mutate(
+        score_2010 = red_list_scores[RLC_y2010],
+        score_2025 = red_list_scores[RLC_y2025],
+        delta_score = score_2025 - score_2010
+      )
+  ),
+
   # Perform bootstrapping by mapping over each trait
   tar_map(
     values = list(
@@ -348,13 +366,34 @@ list(
       )
     ),
 
+    # Permutation test against the full species pool
+    tar_target(
+      name = rli_change_perm_df,
+      command = permute_rli_change(
+        observed_df = rli_change_df,
+        pool_df = red_list_wide_all,
+        max_score = 5,
+        n_perm = 10000,
+        seed = 123
+      ),
+      pattern = map(rli_change_df)
+    ),
+
     # Perform effect classification across all sensitivity thresholds
     mapped_effects,
     # Recombine the separate threshold-specific targets
     tar_combine(
       name = rli_change_effects,
       mapped_effects,
-      command = dplyr::bind_rows(!!!.x)
+      command = dplyr::bind_rows(!!!.x) %>%
+        # Add permutation results
+        left_join(
+          rli_change_perm_df %>%
+            select(-"obs_delta_rli"),
+          by = join_by(trait, trait_value, n_spec)
+        ) %>%
+        # Add combined interpretation
+        add_combined_interpretation()
     ),
     # Write out effects as csv tables
     tar_target(
