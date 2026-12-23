@@ -30,6 +30,30 @@ if (!file.exists("./data/tblRLCEurope20102025.csv")) {
   )
 }
 
+
+# Define a reusable block of static branching targets for the effect-size
+# sensitivity analysis. Using tar_map() automatically generates one target per
+# threshold value (e.g., rli_change_effects_0.01, rli_change_effects_0.02,
+# rli_change_effects_0.03) instead of duplicating tar_target() three times.
+# Storing this definition in `mapped_effects` lets us both run these targets
+# inside the pipeline and easily pass them to tar_combine() afterwards.
+mapped_effects <- tar_map(
+  values = list(
+    threshold_val = c(0.01, 0.02, 0.03)
+  ),
+  tar_target(
+    name = rli_change_effects,
+    command = add_effect_classification(
+      rli_change_df,
+      cl_columns = c("ll", "ul"),
+      threshold = threshold_val,
+      reference = 0,
+      coarse = FALSE
+    )
+  )
+)
+
+
 # target list
 list(
   # Read raw data
@@ -324,17 +348,15 @@ list(
       )
     ),
 
-    # Effect classification
-    tar_target(
+    # Perform effect classification across all sensitivity thresholds
+    mapped_effects,
+    # Recombine the separate threshold-specific targets
+    tar_combine(
       name = rli_change_effects,
-      command = add_effect_classification(
-        rli_change_df,
-        cl_columns = c("ll", "ul"),
-        threshold = 0.02,
-        reference = 0,
-        coarse = FALSE
-      )
+      mapped_effects,
+      command = dplyr::bind_rows(!!!.x)
     ),
+    # Write out effects as csv tables
     tar_target(
       name = rli_change_effects_path,
       command = write_effects_table(
@@ -342,7 +364,10 @@ list(
           order_trait_values( # Sort trait values
             trait = trait_map
           ) %>%
-          arrange(trait_value),
+          arrange(
+            effect_threshold_max,
+            trait_value
+          ),
         path = "./output/tables",
         digits = 6
       )
@@ -356,6 +381,7 @@ list(
         rli_df,
         effects_df = rli_change_effects,
         interval_type = c("bca", "percent"),
+        thresholds = c(0.01, 0.02, 0.03),
         path = "./output/figures/rli_year_results",
         ggsave_args = list(
           dpi = 150,
@@ -371,6 +397,7 @@ list(
       command = plot_rli_change_results(
         effects_df = rli_change_effects,
         interval_type = c("bca", "percent"),
+        thresholds = c(0.01, 0.02, 0.03),
         path = "./output/figures/rli_change_results",
         ggsave_args = list(
           dpi = 150,

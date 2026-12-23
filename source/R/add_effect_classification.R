@@ -60,13 +60,25 @@ add_effect_classification <- function(
   require("dplyr")
   require("rlang")
 
+  if (length(threshold) == 1) {
+    thresholds <- reference + c(-abs(threshold), abs(threshold))
+  } else if (length(threshold) == 2) {
+    thresholds <- threshold
+  } else {
+    stop("`threshold` should be a numeric vector of either 1 or 2 thresholds.",
+         call. = FALSE)
+  }
+
   # Classify effects with effectclass
   classified_df <- df %>%
     dplyr::mutate(
+      effect_reference = reference,
+      effect_threshold_min = min(thresholds),
+      effect_threshold_max = max(thresholds),
       effect_code = effectclass::classification(
         lcl = !!dplyr::sym(cl_columns[1]),
         ucl = !!dplyr::sym(cl_columns[2]),
-        threshold = threshold,
+        threshold = thresholds,
         reference = reference
       )
     )

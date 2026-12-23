@@ -3,16 +3,20 @@
 #' Creates plots of Red List Index estimates and bootstrap confidence
 #' intervals for different trait values over time. Effect classifications
 #' are added to the end of each RLI trajectory. A separate plot is created
-#' for each requested bootstrap interval type.
+#' for each requested combination of bootstrap interval type and effect
+#' threshold.
 #'
 #' @param x A data frame containing the RLI estimates and bootstrap
 #'   confidence intervals. Must contain the columns `trait`, `trait_value`,
 #'   `Year`, `est_original`, `int_type`, `ll`, and `ul`.
 #' @param effects_df A data frame containing the effect classifications
-#'   for each trait value and bootstrap interval type. Must contain the
-#'   columns `trait_value`, `int_type`, `effect_code`, and `effect`.
+#'   for each trait value, bootstrap interval type, and threshold. Must
+#'   contain the columns `trait_value`, `int_type`, `effect_threshold_max`,
+#'   `effect_code`, and `effect`.
 #' @param interval_type A character vector specifying the bootstrap
 #'   interval types to plot. Defaults to `"bca"`.
+#' @param thresholds A numeric vector specifying the effect-size thresholds
+#'   (`effect_threshold_max`) to plot. Defaults to `0.02`.
 #' @param path Path to save the plots using [ggplot2::ggsave()].
 #'   Defaults to `NA` (do not save plots).
 #' @param ggsave_args A named list of additional arguments passed to
@@ -20,13 +24,15 @@
 #'   dimensions.
 #'
 #' @return A named list of `ggplot` objects, with one plot for each
-#'   interval type specified in `interval_type`. If `path` is provided,
-#'   the plots are also saved as PNG files.
+#'   combination of `interval_type` and `thresholds` (named as
+#'   `"<interval>_<threshold>"`). If `path` is provided, the plots are also
+#'   saved as PNG files.
 #'
 plot_rli_year_results <- function(
   x,
   effects_df,
   interval_type = "bca",
+  thresholds = 0.02,
   path = NA,
   ggsave_args = list()
 ) {
@@ -45,16 +51,28 @@ plot_rli_year_results <- function(
     trait = trait_char
   )
 
-  out <- vector(mode = "list", length = length(interval_type))
+  # Create a grid of all interval_type x threshold combinations
+  combos <- expand.grid(
+    interval = interval_type,
+    threshold = thresholds,
+    stringsAsFactors = FALSE
+  )
 
-  for (i in seq_along(interval_type)) {
-    interval <- interval_type[i]
+  out <- vector(mode = "list", length = nrow(combos))
+  out_names <- character(nrow(combos))
+
+  for (i in seq_len(nrow(combos))) {
+    interval <- combos$interval[i]
+    thresh <- combos$threshold[i]
 
     plot_data <- x %>%
-      filter_out(.data$int_type != interval) %>%
+      dplyr::filter(.data$int_type == interval) %>%
       left_join(
         effects_df %>%
-          dplyr::filter(.data$int_type == interval) %>%
+          dplyr::filter(
+            .data$int_type == interval,
+            .data$effect_threshold_max == thresh
+          ) %>%
           distinct(.data$trait_value, .data$effect_code, .data$effect),
         by = join_by("trait_value"),
         relationship = "many-to-many"
@@ -136,7 +154,12 @@ plot_rli_year_results <- function(
         y = "Red List Index",
         colour = unique(plot_data$trait),
         title = unique(plot_data$trait),
-        subtitle = paste(interval, "bootstrap intervals")
+        subtitle = paste0(
+          interval,
+          " bootstrap intervals (effect threshold = ",
+          thresh,
+          ")"
+        )
       ) +
 
       # Set y-axis limits.
@@ -149,6 +172,7 @@ plot_rli_year_results <- function(
       )
 
     out[[i]] <- p
+    out_names[i] <- paste0(interval, "_", thresh)
 
     # Save the plot if a path was provided.
     if (!is.na(path)) {
@@ -167,6 +191,8 @@ plot_rli_year_results <- function(
           unique(x$trait),
           "_",
           interval,
+          "_t",
+          thresh,
           ".png"
         )
       )
@@ -184,7 +210,7 @@ plot_rli_year_results <- function(
     }
   }
 
-  names(out) <- interval_type
+  names(out) <- out_names
 
   return(out)
 }
