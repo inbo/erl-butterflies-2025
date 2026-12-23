@@ -16,8 +16,8 @@ source(file.path("source", "R", "tar_read_rli.R"))
 # Functions to order trait values
 source(file.path("source", "R", "order_trait_values.R"))
 # Effect classification
-reference <- 0
-threshold <- 0.02
+effect_reference_paper <- 0
+effect_threshold_paper <- 0.02
 
 ###############################################################################
 ##
@@ -331,17 +331,17 @@ plots <- lapply(
         )
       ) +
       geom_hline(
-        yintercept = reference,
+        yintercept = effect_reference_paper,
         linewidth = 0.5
       ) +
       geom_hline(
-        yintercept = c(-1, 1) * threshold,
+        yintercept = c(-1, 1) * effect_threshold_paper,
         linetype = "dotdash",
         linewidth = 0.5
       ) +
       effectclass::stat_effect(
-        reference = reference,
-        threshold = threshold,
+        reference = effect_reference_paper,
+        threshold = effect_threshold_paper,
         size = 4,
         ref_line = "none"
       ) +
@@ -396,8 +396,8 @@ p <- bind_rows(rli_change_effects_raw) %>%
       ymin = .data$ll,
       ymax = .data$ul
     ),
-    reference = reference,
-    threshold = threshold,
+    reference = effect_reference_paper,
+    threshold = effect_threshold_paper,
     show.legend = TRUE
   ) +
   labs(colour = "") +
