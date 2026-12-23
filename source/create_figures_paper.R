@@ -317,7 +317,12 @@ for (t in effect_thresholds) {
           .data$trait_clean,
           " (n = ",
           .data$n_spec,
-          ")"
+          ")",
+          dplyr::if_else(
+            (.data$p_two_sided < .data$alpha) & trait != "Overall",
+            " *",
+            ""
+          )
         )
       ) %>%
       mutate(
@@ -336,7 +341,11 @@ for (t in effect_thresholds) {
     seq_along(rli_change_effects),
     function(i) {
       # Get dataframe
-      x <- rli_change_effects[[i]]
+      x <- rli_change_effects[[i]] %>%
+        # Add numeric row index so geom_rect() can draw bands
+        dplyr::mutate(
+          y_idx = as.numeric(.data$trait_label)
+        )
 
       x %>%
         ggplot(
@@ -347,6 +356,20 @@ for (t in effect_thresholds) {
             ymax = .data$ul
           )
         ) +
+        # 1. Shaded 95% permutation null envelope
+        geom_rect(
+          aes(
+            xmin = .data$y_idx - 0.35,
+            xmax = .data$y_idx + 0.35,
+            ymin = .data$null_ll,
+            ymax = .data$null_ul
+          ),
+          fill = "grey85",
+          alpha = 0.7,
+          colour = NA,
+          inherit.aes = FALSE
+        ) +
+        # 2. Reference line at 0 and threshold lines at ±t
         geom_hline(
           yintercept = effect_reference_paper,
           linewidth = 0.5
@@ -356,6 +379,7 @@ for (t in effect_thresholds) {
           linetype = "dotdash",
           linewidth = 0.5
         ) +
+        # 3. Effectclass points and BCa confidence intervals
         effectclass::stat_effect(
           reference = effect_reference_paper,
           threshold = t,
@@ -386,8 +410,6 @@ for (t in effect_thresholds) {
         theme_minimal() +
         theme(
           legend.position = "top",
-
-          # Text
           plot.title = element_text(size = 11),
           axis.title.x = element_text(
             size = 9,
@@ -395,8 +417,6 @@ for (t in effect_thresholds) {
           ),
           axis.text.x = element_text(size = 7),
           axis.text.y = element_text(size = 7),
-
-          # Spacing
           plot.margin = margin(0, 0, 0, 0)
         )
     }
