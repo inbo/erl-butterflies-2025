@@ -134,6 +134,24 @@ list(
     command = c(LC = 0, NT = 1, VU = 2, EN = 3, CR = 4, EX = 5, RE = 5)
   ),
 
+  # Global wide Red List table for all species (used as the permutation pool)
+  tar_target(
+    name = red_list_wide_all,
+    command = red_list_data_filtered %>%
+      dplyr::filter(assessed_2010_2025) %>%
+      pivot_wider(
+        id_cols = Speciesname,
+        names_from = Year,
+        values_from = RLC,
+        names_prefix = "RLC_"
+      ) %>%
+      mutate(
+        score_2010 = red_list_scores[RLC_y2010],
+        score_2025 = red_list_scores[RLC_y2025],
+        delta_score = score_2025 - score_2010
+      )
+  ),
+
   # Perform bootstrapping by mapping over each trait
   tar_map(
     values = list(
