@@ -391,7 +391,9 @@ list(
           rli_change_perm_df %>%
             select(-"obs_delta_rli"),
           by = join_by(trait, trait_value, n_spec)
-        )
+        ) %>%
+        # Add combined interpretation
+        add_combined_interpretation()
     ),
     # Write out effects as csv tables
     tar_target(
