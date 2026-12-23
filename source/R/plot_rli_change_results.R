@@ -4,25 +4,30 @@
 #' confidence intervals for different trait values. Effect classifications
 #' are shown based on the confidence intervals using the specified effect
 #' classification threshold. A separate plot is created for each requested
-#' bootstrap interval type.
+#' combination of bootstrap interval type and effect threshold.
 #'
 #' @param effects_df A data frame containing the RLI changes and bootstrap
 #'   confidence intervals. Must contain the columns `trait`, `trait_value`,
-#'   `n_spec`, `int_type`, `est_original`, `ll`, and `ul`.
+#'   `n_spec`, `int_type`, `effect_threshold_max`, `est_original`, `ll`,
+#'   and `ul`.
 #' @param interval_type A character vector specifying the bootstrap
 #'   interval types to plot. Defaults to `"bca"`.
+#' @param thresholds A numeric vector specifying the effect-size thresholds
+#'   (`effect_threshold_max`) to plot. Defaults to `0.02`.
 #' @param path Path to save the plots using [ggplot2::ggsave()].
 #'   Defaults to `NA` (do not save plots).
 #' @param ggsave_args A named list of additional arguments passed to
 #'   [ggplot2::ggsave()].
 #'
 #' @return A named list of `ggplot` objects, with one plot for each
-#'   interval type specified in `interval_type`. If `path` is provided,
-#'   the plots are also saved as PNG files.
+#'   combination of `interval_type` and `thresholds` (named as
+#'   `"<interval>_<threshold>"`). If `path` is provided, the plots are also
+#'   saved as PNG files.
 #'
 plot_rli_change_results <- function(
   effects_df,
   interval_type = "bca",
+  thresholds = 0.02,
   path = NA,
   ggsave_args = list()
 ) {
@@ -37,13 +42,25 @@ plot_rli_change_results <- function(
     trait = trait_char
   )
 
-  out <- vector(mode = "list", length = length(interval_type))
+  # Create a grid of all interval_type x threshold combinations
+  combos <- expand.grid(
+    interval = interval_type,
+    threshold = thresholds,
+    stringsAsFactors = FALSE
+  )
 
-  for (i in seq_along(interval_type)) {
-    interval <- interval_type[i]
+  out <- vector(mode = "list", length = nrow(combos))
+  out_names <- character(nrow(combos))
+
+  for (i in seq_len(nrow(combos))) {
+    interval <- combos$interval[i]
+    thresh <- combos$threshold[i]
 
     plot_data <- effects_df %>%
-      filter_out(.data$int_type != interval) %>%
+      dplyr::filter(
+        .data$int_type == interval,
+        .data$effect_threshold_max == thresh
+      ) %>%
       mutate(
         label = paste0(
           .data$trait_value,
@@ -83,7 +100,7 @@ plot_rli_change_results <- function(
           ymax = .data$ul
         ),
         reference = 0,
-        threshold = 0.02,
+        threshold = thresh,
         size = 10
       ) +
 
@@ -92,7 +109,12 @@ plot_rli_change_results <- function(
         x = unique(plot_data$trait),
         y = "Change in RLI between 2025 and 2010",
         title = unique(plot_data$trait),
-        subtitle = paste(interval, "bootstrap intervals"),
+        subtitle = paste0(
+          interval,
+          " bootstrap intervals (effect threshold = ",
+          thresh,
+          ")"
+        ),
         colour = "Trend"
       ) +
       theme(
@@ -100,6 +122,7 @@ plot_rli_change_results <- function(
       )
 
     out[[i]] <- p
+    out_names[i] <- paste0(interval, "_", thresh)
 
     if (!is.na(path)) {
       dir.create(
@@ -115,6 +138,8 @@ plot_rli_change_results <- function(
           unique(effects_df$trait),
           "_",
           interval,
+          "_t",
+          thresh,
           ".png"
         )
       )
@@ -131,7 +156,7 @@ plot_rli_change_results <- function(
     }
   }
 
-  names(out) <- interval_type
+  names(out) <- out_names
 
   return(out)
 }
